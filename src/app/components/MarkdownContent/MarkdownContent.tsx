@@ -14,6 +14,7 @@ interface MarkdownContentProps {
 
 export const MarkdownContent = React.memo<MarkdownContentProps>(
   ({ content, className = "" }) => {
+    console.log("MarkdownContent content type:", typeof content, content);
     return (
       <div className={`${styles.markdown} ${className}`}>
         <ReactMarkdown

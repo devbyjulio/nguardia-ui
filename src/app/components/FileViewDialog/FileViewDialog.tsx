@@ -65,15 +65,38 @@ export const FileViewDialog = React.memo<FileViewDialogProps>(
       return languageMap[fileExtension] || "text";
     }, [fileExtension]);
 
-    const handleCopy = useCallback(() => {
-      if (file.content) {
-        navigator.clipboard.writeText(file.content);
+    // 🔹 Normalize file.content into a plain string so ReactMarkdown & SyntaxHighlighter are happy
+    const normalizedContent = useMemo(() => {
+      const raw = (file as any).content;
+
+      if (!raw) return "";
+
+      // Case 1: what your log shows → { content: string[], created_at, modified_at }
+      if (typeof raw === "object" && Array.isArray((raw as any).content)) {
+        return (raw as any).content.join("\n");
       }
-    }, [file.content]);
+
+      // Case 2: already a string
+      if (typeof raw === "string") return raw;
+
+      // Case 3: string[]
+      if (Array.isArray(raw)) {
+        return (raw as string[]).join("\n");
+      }
+
+      // Fallback: stringify whatever it is
+      return String(raw);
+    }, [file]);
+
+    const handleCopy = useCallback(() => {
+      if (normalizedContent) {
+        navigator.clipboard.writeText(normalizedContent);
+      }
+    }, [normalizedContent]);
 
     const handleDownload = useCallback(() => {
-      if (file.content) {
-        const blob = new Blob([file.content], { type: "text/plain" });
+      if (normalizedContent) {
+        const blob = new Blob([normalizedContent], { type: "text/plain" });
         const url = URL.createObjectURL(blob);
         const a = document.createElement("a");
         a.href = url;
@@ -83,7 +106,7 @@ export const FileViewDialog = React.memo<FileViewDialogProps>(
         document.body.removeChild(a);
         URL.revokeObjectURL(url);
       }
-    }, [file.content, file.path]);
+    }, [normalizedContent, file.path]);
 
     return (
       <Dialog open={true} onOpenChange={onClose}>
@@ -117,10 +140,10 @@ export const FileViewDialog = React.memo<FileViewDialogProps>(
           </div>
 
           <ScrollArea className={styles.contentArea}>
-            {file.content ? (
+            {normalizedContent ? (
               isMarkdown ? (
                 <div className={styles.markdownWrapper}>
-                  <MarkdownContent content={file.content} />
+                  <MarkdownContent content={normalizedContent} />
                 </div>
               ) : (
                 <SyntaxHighlighter
@@ -133,7 +156,7 @@ export const FileViewDialog = React.memo<FileViewDialogProps>(
                   }}
                   showLineNumbers
                 >
-                  {file.content}
+                  {normalizedContent}
                 </SyntaxHighlighter>
               )
             ) : (
